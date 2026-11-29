@@ -113,6 +113,17 @@ function normalizar(db: Db): Db {
   };
 }
 
+/** Rejeita se a operação não responder a tempo, para o app nunca ficar preso na tela de carregamento. */
+function comLimite<T>(promessa: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((ok, falha) => {
+    const t = setTimeout(() => falha(new Error('Tempo esgotado')), ms);
+    promessa.then(
+      (v) => (clearTimeout(t), ok(v)),
+      (e) => (clearTimeout(t), falha(e)),
+    );
+  });
+}
+
 export const useStore = create<Estado>((set, get) => ({
   fase: 'iniciando',
   arm: null,
@@ -128,9 +139,9 @@ export const useStore = create<Estado>((set, get) => ({
     if (!arm) return;
     // Abre direto com a chave lembrada; se não houver (ou o PIN mudou), pede o PIN.
     (async () => {
-      const chave = await chaveLembrada(arm.descricao);
+      const chave = await comLimite(chaveLembrada(arm.descricao), 4000);
       if (!chave) throw new Error();
-      const { texto } = await decifrarComChave(await arm.ler(), chave);
+      const { texto } = await decifrarComChave(await comLimite(arm.ler(), 8000), chave);
       const db = normalizar(JSON.parse(texto));
       if (get().arm === arm) set({ chave, db, fase: 'aberto', pagina: paginaInicial(db), conflito: false });
     })().catch(() => {

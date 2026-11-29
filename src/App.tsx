@@ -41,7 +41,11 @@ export function App() {
   useBloqueioAutomatico(fase === 'aberto');
 
   useEffect(() => {
-    localizarArquivo()
+    // Se o navegador não responder (IndexedDB travado, por exemplo), cai na tela de escolher arquivo.
+    Promise.race([
+      localizarArquivo(),
+      new Promise<null>((ok) => setTimeout(() => ok(null), 5000)),
+    ])
       .then(definirArmazenamento)
       .catch(() => definirArmazenamento(null));
   }, [definirArmazenamento]);

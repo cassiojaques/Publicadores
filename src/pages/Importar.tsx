@@ -5,7 +5,7 @@ import {
   aplicar, comMes, lerColadoRelatorio, lerJsonRelatorio, lerPlanilhaRelatorio, mesesDoArquivo, prever, relataHoras, semAlteracao, type LinhaLida, type Previa,
 } from '../import/relatorioCampo';
 import { BadgesPrivilegio, Toggle } from '../components/ui';
-import { nomeMes } from '../domain/serviceYear';
+import { dataHora, nomeMes } from '../domain/serviceYear';
 import { ImportarPlanilha } from './ImportarPlanilha';
 
 type Aba = 'relatorio' | 'planilha';
@@ -191,7 +191,7 @@ function ImportarRelatorio({ mesInicial }: { mesInicial?: string }) {
         )}
       </div>
       <p className="text-sm text-slate-500">
-        Use a planilha do relatório com as colunas <b>Nome, Participou, Estudos, Horas</b> e <b>Observações</b>. Você poderá conferir e ajustar tudo antes de importar.
+        Use a planilha do relatório com as colunas <b>Nome, Participou, Estudos, Horas, Observações</b> e <b>Enviado em</b>. Você poderá conferir e ajustar tudo antes de importar.
       </p>
 
       {!previa && (
@@ -331,6 +331,7 @@ function ImportarRelatorio({ mesInicial }: { mesInicial?: string }) {
                   <th className="th text-center">Horas</th>
                   <th className="th text-center" title="Pioneiro auxiliar neste mês">PA</th>
                   <th className="th">Observações</th>
+                  <th className="th whitespace-nowrap">Relatou em</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -389,6 +390,7 @@ function ImportarRelatorio({ mesInicial }: { mesInicial?: string }) {
                         )}
                       </td>
                       <td className="td text-slate-500">{r.obs}</td>
+                      <td className="td whitespace-nowrap tabular-nums text-slate-500">{dataHora(r.enviadoEm)}</td>
                     </tr>
                   );
                 })}

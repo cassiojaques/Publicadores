@@ -143,6 +143,19 @@ export function formatarData(iso: string): string {
   return d && m && a ? `${d}/${m}/${a}` : iso;
 }
 
+/** "30/11/2026" a partir de "AAAA-MM-DDTHH:mm" ou de um instante ISO (convertido para o horário local); '' se vazio. */
+export function dataCurta(iso: string | undefined): string {
+  if (!iso) return '';
+  return iso.endsWith('Z') ? new Date(iso).toLocaleDateString('pt-BR') : formatarData(iso.slice(0, 10));
+}
+
+/** Como dataCurta, com a hora quando houver. */
+export function dataHora(iso: string | undefined): string {
+  if (!iso) return '';
+  if (iso.endsWith('Z')) return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  return iso.length > 10 ? `${dataCurta(iso)} ${iso.slice(11, 16)}` : dataCurta(iso);
+}
+
 /** Anos completos desde a data "AAAA-MM-DD" até hoje (idade, tempo de batismo...). null se a data for vazia ou futura. */
 export function anosCompletos(iso: string, hoje = new Date()): number | null {
   const [a, m, d] = iso.split('-').map(Number);

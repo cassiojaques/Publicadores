@@ -24,6 +24,10 @@ export interface RelatorioMes {
   /** Créditos de horas (só pioneiro regular). Ausente em relatórios antigos. */
   creditos?: number | null;
   obs: string;
+  /** Quando a pessoa relatou ("Enviado em"): "AAAA-MM-DD" ou "AAAA-MM-DDTHH:mm", no horário da planilha. */
+  enviadoEm?: string;
+  /** Quando este relatório foi gravado por uma importação (ISO). Ausente se digitado à mão ou importado antes deste campo. */
+  importadoEm?: string;
 }
 
 export interface Publicador {

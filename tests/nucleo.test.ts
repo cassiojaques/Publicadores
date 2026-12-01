@@ -5,7 +5,7 @@ import { cifrar, decifrar, derivarChave, SenhaIncorretaError } from '../src/cryp
 import { anoServicoDe, anosCompletos, textoAnos, creditosAprovados, interpretarData, mesesDoAnoServico, rotuloAnoServico, situacao, totaisAnoServico, totalComCreditos, ultimoMesFechado } from '../src/domain/serviceYear';
 import { dicaEscola, menorDeIdadeNaEscola, proximaEscola } from '../src/domain/escolaPioneiros';
 import { dbVazio, novoPublicador } from '../src/domain/types';
-import { aplicar, analisarJson, comMes, lerColadoRelatorio, mesesDoArquivo, normalizarMes, prever, relataHoras, semAlteracao } from '../src/import/relatorioCampo';
+import { aplicar, analisarJson, comMes, lerColadoRelatorio, lerEnvio, mesesDoArquivo, normalizarMes, prever, relataHoras, semAlteracao } from '../src/import/relatorioCampo';
 import { definirAuxiliar, definirRelatorio, excluirMes, garantirMes, excluirRelatorio, mesesComDados, moverPublicador } from '../src/store/store';
 import { statusDoMes, textoFaltantes, totaisDoMes } from '../src/domain/relatorios';
 import { gerarS21 } from '../src/pdf/s21';
@@ -448,7 +448,7 @@ describe('relatório colado da planilha', () => {
     'Caio Reis\tNão\t0\t\t\t02/11/2026, 09:00',
     '\t\t\t\t\t',
   ].join('\n');
-  it('lê colunas, ignora a data de envio e marca PA como designação', () => {
+  it('lê colunas, não deduz o mês pela data de envio e marca PA como designação', () => {
     const lidas = lerColadoRelatorio(texto);
     expect(lidas).toHaveLength(3);
     expect(lidas[1].relatorio).toMatchObject({ participou: true, estudos: 2, horas: 50, obs: 'Não' });
@@ -476,6 +476,38 @@ describe('mês escolhido na importação', () => {
     const comOutroMes = lerColadoRelatorio('Nome\tParticipou\tMês\nAna Lima\tSim\t10/2026');
     expect(mesesDoArquivo(comOutroMes)).toEqual(['2026-10']);
     expect(comMes(comOutroMes, '2026-11')[0].mes).toBe('2026-11');
+  });
+});
+
+describe('datas do relatório', () => {
+  it('lê a data de envio sem converter o horário', () => {
+    expect(lerEnvio('30/11/2026, 20:05')).toBe('2026-11-30T20:05');
+    expect(lerEnvio('1/12/2026 9:00:12')).toBe('2026-12-01T09:00');
+    expect(lerEnvio('30/11/26')).toBe('2026-11-30');
+    expect(lerEnvio('2026-11-30 23:59')).toBe('2026-11-30T23:59');
+    expect(lerEnvio(new Date(2026, 10, 30, 20, 5))).toBe('2026-11-30T20:05');
+    expect(lerEnvio('31/02/2026')).toBeNull();
+    expect(lerEnvio('30/11/202')).toBeNull();
+    expect(lerEnvio('')).toBeNull();
+  });
+
+  it('guarda envio e importação, e reimportar preenche a data que faltava', () => {
+    const db = dbVazio();
+    const ana = novoPublicador({ nome: 'Ana Lima' });
+    db.publicadores.push(ana);
+    const importar = (texto: string) => aplicar(db, prever(db, comMes(lerColadoRelatorio(texto), '2026-11')), 'colado', false);
+    const sem = 'Nome\tParticipou\nAna Lima\tSim';
+    const com = 'Nome\tParticipou\tEnviado em\nAna Lima\tSim\t30/11/2026, 20:00';
+
+    expect(importar(sem)).toBe(1);
+    expect(ana.relatorios['2026-11'].enviadoEm).toBeUndefined();
+    expect(ana.relatorios['2026-11'].importadoEm).toBeTruthy();
+
+    expect(importar(com)).toBe(1);
+    expect(ana.relatorios['2026-11'].enviadoEm).toBe('2026-11-30T20:00');
+    expect(importar(com)).toBe(0);
+    expect(importar(sem)).toBe(0); // sem a coluna, não apaga a data guardada
+    expect(ana.relatorios['2026-11'].enviadoEm).toBe('2026-11-30T20:00');
   });
 });
 

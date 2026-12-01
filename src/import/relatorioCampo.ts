@@ -6,9 +6,9 @@ import { chaveMes } from '../domain/serviceYear';
  * Importador do relatório de campo mensal.
  *
  * Planilha (.xlsx/.csv ou colada do Google Planilhas), primeira linha = cabeçalho:
- *   Nome | Participou | Estudos | Horas | Observações
+ *   Nome | Participou | Estudos | Horas | Observações | Enviado em
  * O mês de destino é escolhido na tela de importação, entre os meses já criados em Relatórios.
- * A data de envio é ignorada: há quem relate no fim do próprio mês.
+ * "Enviado em" não define o mês (há quem relate no fim do próprio mês); é guardado em cada relatório.
  *
  * JSON também é aceito:
  *   [ {nome, mes, participou, estudos, auxiliar, horas, observacoes}, ... ]
@@ -39,6 +39,7 @@ const ALIASES = {
   horas: ['horas', 'hours'],
   creditos: ['creditos', 'créditos', 'credito', 'crédito', 'creditosHoras', 'credits'],
   obs: ['obs', 'observacoes', 'observações', 'observacao', 'observação', 'comentarios', 'remarks', 'notes'],
+  enviado: ['enviado em', 'enviadoEm', 'enviado', 'data de envio', 'carimbo de data/hora', 'timestamp'],
 };
 
 function pegar(o: Record<string, unknown>, chaves: string[]): unknown {
@@ -81,6 +82,30 @@ export function normalizarNome(nome: string): string {
     .trim();
 }
 
+/**
+ * "30/11/2026, 20:00", "2026-11-30 20:00" ou uma data do Excel → "2026-11-30T20:00" (sem hora: "2026-11-30").
+ * Mantém o horário escrito na planilha, sem converter fuso. null se não for uma data válida.
+ */
+export function lerEnvio(v: unknown): string | null {
+  let a: number, m: number, d: number;
+  let h: number | null = null;
+  let min = 0;
+  if (v instanceof Date) {
+    if (isNaN(+v)) return null;
+    [a, m, d, h, min] = [v.getFullYear(), v.getMonth() + 1, v.getDate(), v.getHours(), v.getMinutes()];
+  } else if (typeof v === 'string') {
+    const r = v.trim().match(/^(?:(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})|(\d{4})-(\d{1,2})-(\d{1,2}))(?!\d)(?:[,\sT]+(\d{1,2}):(\d{2}))?/);
+    if (!r) return null;
+    if (r[1]) [d, m, a] = [+r[1], +r[2], +r[3] + (r[3].length === 2 ? 2000 : 0)];
+    else [a, m, d] = [+r[4], +r[5], +r[6]];
+    if (r[7]) [h, min] = [+r[7], +r[8]];
+  } else return null;
+  const data = new Date(a, m - 1, d);
+  if (data.getMonth() !== m - 1 || data.getDate() !== d || (h ?? 0) > 23 || min > 59) return null;
+  const dois = (n: number) => String(n).padStart(2, '0');
+  return `${a}-${dois(m)}-${dois(d)}${h === null ? '' : `T${dois(h)}:${dois(min)}`}`;
+}
+
 function deObjetos(lista: unknown[], mesGeral: string | null, ignorarSemNome: boolean): LinhaLida[] {
   const out: LinhaLida[] = [];
   lista.forEach((item, i) => {
@@ -96,6 +121,7 @@ function deObjetos(lista: unknown[], mesGeral: string | null, ignorarSemNome: bo
     const estudos = numero(pegar(o, ALIASES.estudos));
     const creditos = numero(pegar(o, ALIASES.creditos));
     const p = pegar(o, ALIASES.participou);
+    const enviadoEm = lerEnvio(pegar(o, ALIASES.enviado));
     const id = pegar(o, ALIASES.id);
     out.push({
       mes,
@@ -109,6 +135,7 @@ function deObjetos(lista: unknown[], mesGeral: string | null, ignorarSemNome: bo
         horas,
         ...(creditos !== null && { creditos }),
         obs: String(pegar(o, ALIASES.obs) ?? '').trim(),
+        ...(enviadoEm && { enviadoEm }),
       },
     });
   });
@@ -213,6 +240,8 @@ export function semAlteracao(p: Publicador | null | undefined, linha: LinhaImpor
     !!atual.auxiliar === !!novo.auxiliar &&
     (atual.obs ?? '').trim() === (novo.obs ?? '').trim() &&
     (novo.creditos == null || novo.creditos === atual.creditos) &&
+    // Data de envio nova conta como alteração: reimportar a planilha preenche relatórios gravados sem ela.
+    (!novo.enviadoEm || novo.enviadoEm === atual.enviadoEm) &&
     (p.auxiliarPermanente || p.auxiliarMeses.includes(linha.mes) === !!novo.auxiliar)
   );
 }
@@ -259,6 +288,7 @@ export function prever(db: Db, linhas: LinhaImportada[]): Previa {
 /** Grava os relatórios no banco. Linhas iguais ao que já existe são puladas. Retorna quantos registros foram alterados. */
 export function aplicar(db: Db, previa: Previa, arquivo: string, criarNaoEncontrados: boolean): number {
   let n = 0;
+  const data = new Date().toISOString();
   for (const item of previa.itens) {
     let p = item.publicador ? db.publicadores.find((x) => x.id === item.publicador!.id) : undefined;
     if (!p && criarNaoEncontrados) {
@@ -269,7 +299,7 @@ export function aplicar(db: Db, previa: Previa, arquivo: string, criarNaoEncontr
     if (reativaria(p, item.linha)) p.inativo = false;
     // Créditos costumam ser digitados no cartão: sem a coluna na importação, mantém os que já existiam.
     const creditos = p.relatorios[item.linha.mes]?.creditos;
-    p.relatorios[item.linha.mes] = { ...(creditos != null && { creditos }), ...item.linha.relatorio };
+    p.relatorios[item.linha.mes] = { ...(creditos != null && { creditos }), ...item.linha.relatorio, importadoEm: data };
     // Marcar/desmarcar PA na prévia também vale como designação do mês.
     if (!p.auxiliarPermanente) {
       const mes = item.linha.mes;
@@ -280,7 +310,6 @@ export function aplicar(db: Db, previa: Previa, arquivo: string, criarNaoEncontr
     n++;
   }
   if (n === 0) return 0;
-  const data = new Date().toISOString();
   for (const mes of previa.meses) {
     // Reimportar o mesmo mês acrescenta ao histórico; só o registro "mês criado à mão/no cartão" é substituído.
     db.importacoes = db.importacoes.filter((i) => i.mes !== mes || (i.arquivo && i.arquivo !== '(manual)'));

@@ -3,7 +3,7 @@ import { AlertTriangle, CalendarPlus, Check, CheckCircle2, ChevronLeft, ChevronR
 import {
   definirAuxiliar, definirRelatorio, excluirMes, excluirRelatorio, garantirMes, mesesComDados, useStore,
 } from '../store/store';
-import { anoServicoDe, chaveMes, mesRelatorioAtual, nomeMes } from '../domain/serviceYear';
+import { anoServicoDe, chaveMes, dataCurta, dataHora, mesRelatorioAtual, nomeMes } from '../domain/serviceYear';
 import { faltantesPorGrupo, statusDoMes, textoFaltantes, totaisDoMes, type LinhaMes, type StatusMes } from '../domain/relatorios';
 import { auxiliarNoMes, type RelatorioMes } from '../domain/types';
 import { formatarMedia, mediaMes } from '../domain/assistencia';
@@ -484,6 +484,8 @@ function DetalheMes({ mes, onExcluirMes }: { mes: string; onExcluirMes: () => vo
                   <th className="th text-center">Pion. aux.</th>
                   <th className="th text-center">Horas</th>
                   <th className="th">Observações</th>
+                  <th className="th whitespace-nowrap">Relatou em</th>
+                  <th className="th whitespace-nowrap">Importado em</th>
                   <th className="th w-8" />
                 </tr>
               </thead>
@@ -663,6 +665,11 @@ function LinhaMovel({
         </label>
         <input className="input min-w-0 flex-1 py-1.5" placeholder="Observações" value={r?.obs ?? ''} onChange={(e) => onEditar('obs', e.target.value)} aria-label={`Observações de ${p.nome}`} />
       </div>
+      {(r?.enviadoEm || r?.importadoEm) && (
+        <p className="text-xs tabular-nums text-slate-500">
+          Relatou em {dataCurta(r.enviadoEm) || '—'} · Importado em {dataCurta(r.importadoEm) || '—'}
+        </p>
+      )}
     </li>
   );
 }
@@ -721,6 +728,12 @@ function Linha({
       <td className="td">
         <input className="w-full min-w-[120px] rounded-md bg-transparent px-2 py-1 outline-none hover:bg-slate-100 focus:bg-indigo-50 dark:hover:bg-slate-800 dark:focus:bg-indigo-500/10"
           value={r?.obs ?? ''} onChange={(e) => onEditar('obs', e.target.value)} aria-label={`Observações de ${p.nome}`} />
+      </td>
+      <td className="td whitespace-nowrap tabular-nums text-slate-500" title={dataHora(r?.enviadoEm)}>
+        {dataCurta(r?.enviadoEm) || '—'}
+      </td>
+      <td className="td whitespace-nowrap tabular-nums text-slate-500" title={dataHora(r?.importadoEm)}>
+        {dataCurta(r?.importadoEm) || '—'}
       </td>
       <td className="td">
         {r && (

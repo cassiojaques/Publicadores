@@ -1,13 +1,14 @@
 import type { Db, Publicador, RelatorioMes } from '../domain/types';
 import { auxiliarNoMes, novoPublicador } from '../domain/types';
-import { chaveMes, mesRelatorioAtual } from '../domain/serviceYear';
+import { chaveMes } from '../domain/serviceYear';
 
 /**
  * Importador do relatório de campo mensal.
  *
  * Planilha (.xlsx/.csv ou colada do Google Planilhas), primeira linha = cabeçalho:
- *   Nome | Participou | Estudos | Horas | Observações | Enviado em
- * Sem coluna de mês, o mês sai de "Enviado em" (o mês anterior ao envio) e pode ser trocado na prévia.
+ *   Nome | Participou | Estudos | Horas | Observações
+ * O mês de destino é escolhido na tela de importação, entre os meses já criados em Relatórios.
+ * A data de envio é ignorada: há quem relate no fim do próprio mês.
  *
  * JSON também é aceito:
  *   [ {nome, mes, participou, estudos, auxiliar, horas, observacoes}, ... ]
@@ -23,15 +24,14 @@ export interface LinhaImportada {
 
 /** Linha lida do arquivo, antes de definir o mês (planilhas não trazem o mês). */
 export interface LinhaLida extends Omit<LinhaImportada, 'mes'> {
+  /** Mês escrito no próprio arquivo, se houver. Serve só para conferência: vale o escolhido na tela. */
   mes: string | null;
-  /** Mês sugerido pela data de envio: o anterior ao envio. */
-  mesEnvio: string | null;
 }
 
 const ALIASES = {
   id: ['id', 'publicadorId', 'publisherId', 'codigo'],
   nome: ['nome', 'name', 'publicador', 'publisher', 'nomeCompleto'],
-  mes: ['mes', 'month', 'periodo', 'competencia', 'data'],
+  mes: ['mes', 'mês', 'month', 'periodo', 'competencia'],
   ano: ['ano', 'year'],
   participou: ['participou', 'participouNoMinisterio', 'participou_no_ministerio', 'shared', 'pregou'],
   estudos: ['estudos', 'estudosBiblicos', 'estudos_biblicos', 'bibleStudies', 'studies'],
@@ -39,7 +39,6 @@ const ALIASES = {
   horas: ['horas', 'hours'],
   creditos: ['creditos', 'créditos', 'credito', 'crédito', 'creditosHoras', 'credits'],
   obs: ['obs', 'observacoes', 'observações', 'observacao', 'observação', 'comentarios', 'remarks', 'notes'],
-  enviado: ['enviado em', 'enviadoEm', 'enviado', 'data de envio', 'carimbo de data/hora', 'timestamp'],
 };
 
 function pegar(o: Record<string, unknown>, chaves: string[]): unknown {
@@ -82,19 +81,6 @@ export function normalizarNome(nome: string): string {
     .trim();
 }
 
-/** Mês anterior à data de envio ("01/11/2026, 15:19" → "2026-10"). */
-export function mesDoEnvio(v: unknown): string | null {
-  let d: Date | null = null;
-  if (v instanceof Date && !isNaN(+v)) d = v;
-  else if (typeof v === 'string') {
-    const br = v.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-    const iso = v.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-    if (br) d = new Date(+br[3], +br[2] - 1, +br[1]);
-    else if (iso) d = new Date(+iso[1], +iso[2] - 1, +iso[3]);
-  }
-  return d ? mesRelatorioAtual(d) : null;
-}
-
 function deObjetos(lista: unknown[], mesGeral: string | null, ignorarSemNome: boolean): LinhaLida[] {
   const out: LinhaLida[] = [];
   lista.forEach((item, i) => {
@@ -113,7 +99,6 @@ function deObjetos(lista: unknown[], mesGeral: string | null, ignorarSemNome: bo
     const id = pegar(o, ALIASES.id);
     out.push({
       mes,
-      mesEnvio: mesDoEnvio(pegar(o, ALIASES.enviado)),
       id: id === undefined || id === '' ? undefined : String(id),
       nome,
       relatorio: {
@@ -192,16 +177,14 @@ export function lerColadoRelatorio(texto: string): LinhaLida[] {
   return deObjetos(objs, null, true);
 }
 
-/** Mês mais comum entre as datas de envio; sem datas, o mês anterior ao atual. */
-export function mesSugerido(linhas: LinhaLida[]): string {
-  const conta = new Map<string, number>();
-  for (const l of linhas) if (l.mesEnvio) conta.set(l.mesEnvio, (conta.get(l.mesEnvio) ?? 0) + 1);
-  return [...conta].sort((a, b) => b[1] - a[1])[0]?.[0] ?? mesRelatorioAtual();
+/** Meses diferentes escritos no próprio arquivo (vazio quando o arquivo não informa mês). */
+export function mesesDoArquivo(linhas: LinhaLida[]): string[] {
+  return [...new Set(linhas.flatMap((l) => (l.mes ? [l.mes] : [])))].sort();
 }
 
-/** Completa o mês de quem não trouxe mês no arquivo. */
+/** Põe todas as linhas no mês escolhido na importação. */
 export function comMes(linhas: LinhaLida[], mes: string): LinhaImportada[] {
-  return linhas.map((l) => ({ id: l.id, nome: l.nome, relatorio: l.relatorio, mes: l.mes ?? mes }));
+  return linhas.map((l) => ({ id: l.id, nome: l.nome, relatorio: l.relatorio, mes }));
 }
 
 /** Pioneiro regular/especial, missionário ou auxiliar permanente: relatam horas normalmente. */

@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { AlertTriangle, CheckCircle2, ClipboardPaste, FileSpreadsheet, Upload, UserMinus, UserX } from 'lucide-react';
-import { useStore } from '../store/store';
+import { AlertTriangle, CalendarPlus, CheckCircle2, ClipboardPaste, FileSpreadsheet, Upload, UserMinus, UserX } from 'lucide-react';
+import { mesesComDados, useStore } from '../store/store';
 import {
-  aplicar, comMes, lerColadoRelatorio, lerJsonRelatorio, lerPlanilhaRelatorio, mesSugerido, prever, relataHoras, semAlteracao, type LinhaLida, type Previa,
+  aplicar, comMes, lerColadoRelatorio, lerJsonRelatorio, lerPlanilhaRelatorio, mesesDoArquivo, prever, relataHoras, semAlteracao, type LinhaLida, type Previa,
 } from '../import/relatorioCampo';
 import { BadgesPrivilegio, Toggle } from '../components/ui';
-import { mesRelatorioAtual, nomeMes } from '../domain/serviceYear';
+import { nomeMes } from '../domain/serviceYear';
 import { ImportarPlanilha } from './ImportarPlanilha';
 
 type Aba = 'relatorio' | 'planilha';
@@ -53,16 +53,24 @@ function ImportarRelatorio() {
   const [arrastando, setArrastando] = useState(false);
   const [colado, setColado] = useState('');
   const input = useRef<HTMLInputElement>(null);
+  const mesesCriados = useMemo(() => [...mesesComDados(db)].sort().reverse(), [db]);
+  // O mês nunca vem preenchido: quem importa precisa escolher, para não gravar no mês errado.
+  const mesEscolhido = mesesCriados.includes(mes) ? mes : '';
+  /** Só importações de verdade: meses criados à mão ou lançados no cartão não contam. */
+  const importado = (m: string) => db.importacoes.some((i) => i.mes === m && i.arquivo && i.arquivo !== '(manual)');
 
   function abrir(linhas: LinhaLida[], nome: string) {
     if (linhas.length === 0) throw new Error('Não encontrei relatórios. A primeira linha deve ter o cabeçalho (Nome, Participou, Estudos, Horas…).');
+    const noArquivo = mesesDoArquivo(linhas);
+    if (noArquivo.length > 1)
+      throw new Error(`O arquivo tem relatórios de mais de um mês (${noArquivo.map(nomeMes).join(', ')}). Importe um mês por vez.`);
     setArquivo(nome);
-    setMes(mesSugerido(linhas));
     setAjustes({});
     setLidas(linhas);
   }
 
   async function carregar(f: File) {
+    if (!mesEscolhido) return;
     setErro('');
     setLidas(null);
     try {
@@ -83,8 +91,7 @@ function ImportarRelatorio() {
     }
   }
 
-  const precisaMes = !!lidas?.some((l) => !l.mes);
-  const base = useMemo(() => (lidas && mes ? prever(db, comMes(lidas, mes)) : null), [db, lidas, mes]);
+  const base = useMemo(() => (lidas && mesEscolhido ? prever(db, comMes(lidas, mesEscolhido)) : null), [db, lidas, mesEscolhido]);
   /** Índices das linhas iguais ao que já está gravado — decididos antes dos ajustes, para a linha não sumir ao clicar em PA. */
   const iguaisIdx = useMemo(
     () => new Set(base?.itens.flatMap((i, k) => (semAlteracao(i.publicador, i.linha) ? [k] : [])) ?? []),
@@ -107,7 +114,7 @@ function ImportarRelatorio() {
   };
 
   function confirmar() {
-    if (!previa) return;
+    if (!previa || !mesEscolhido) return;
     let n = 0;
     atualizar((d) => {
       n = aplicar(d, previa, arquivo, criar);
@@ -115,10 +122,10 @@ function ImportarRelatorio() {
     toast(
       n === 0
         ? 'Nada mudou: os relatórios já estavam iguais.'
-        : `${n} ${n === 1 ? 'relatório' : 'relatórios'} de ${previa.meses.map(nomeMes).join(', ')} ${n === 1 ? 'importado' : 'importados'}.`,
+        : `${n} ${n === 1 ? 'relatório' : 'relatórios'} de ${nomeMes(mesEscolhido)} ${n === 1 ? 'importado' : 'importados'}.`,
     );
     fechar();
-    navegar({ nome: 'relatorios', mes: previa.meses[previa.meses.length - 1] });
+    navegar({ nome: 'relatorios', mes: mesEscolhido });
   }
 
   /** Relatou horas sem ser pioneiro nem estar marcado como PA: provavelmente é auxiliar. */
@@ -130,11 +137,11 @@ function ImportarRelatorio() {
   const iguais = (previa?.itens.length ?? 0) - listados.length;
   const encontrados = listados.map(({ i }) => i).filter((i) => i.publicador);
   const naoEncontrados = listados.map(({ i }) => i).filter((i) => !i.publicador);
+  const total = encontrados.length + (criar ? naoEncontrados.length : 0);
   const sobrescreve = encontrados.filter((i) => i.sobrescreve);
-  const mesesJaImportados = previa?.meses.filter((m) => db.importacoes.some((i) => i.mes === m)) ?? [];
+  const divergente = mesesDoArquivo(lidas ?? []).find((m) => m !== mesEscolhido);
   const alertas = listados.map(({ i }) => i).filter(horasSemPioneiro);
   const irregulares = previa?.itens.filter((i) => !i.linha.relatorio.participou) ?? [];
-  const hoje = new Date();
   // Só importações de verdade: meses criados à mão ou lançados no cartão não entram no histórico.
   const historico = db.importacoes
     .filter((i) => i.arquivo && i.arquivo !== '(manual)')
@@ -142,16 +149,53 @@ function ImportarRelatorio() {
 
   return (
     <div className="space-y-5">
-      <div className="rounded-lg bg-indigo-50 p-3 text-sm text-indigo-900 dark:bg-indigo-500/10 dark:text-indigo-200">
-        Hoje é {hoje.toLocaleDateString('pt-BR')}: o relatório a importar agora é o de <b>{nomeMes(mesRelatorioAtual(hoje))}</b> (o mês
-        anterior). O mês é sugerido pela data de envio e você confere na prévia.
+      <div className="card border-2 border-indigo-500 p-4 dark:border-indigo-500">
+        {mesesCriados.length === 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm">Antes de importar, crie o mês na aba <b>Relatórios</b>.</p>
+            <button className="btn-primary" onClick={() => navegar({ nome: 'relatorios' })}>
+              <CalendarPlus size={16} /> Criar mês em Relatórios
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+            <label className="block w-full sm:w-auto">
+              <span className="mb-1 block font-semibold">Qual mês você está importando?</span>
+              <select
+                className="input text-base font-semibold sm:w-80"
+                value={mesEscolhido}
+                onChange={(e) => {
+                  setMes(e.target.value);
+                  setAjustes({});
+                }}
+              >
+                <option value="" disabled>
+                  Selecione o mês…
+                </option>
+                {mesesCriados.map((m) => (
+                  <option key={m} value={m}>
+                    {nomeMes(m)}
+                    {importado(m) ? ' (já importado)' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="text-xs text-slate-500">
+              É o mês a que o relatório se refere, não a data de envio. Não está na lista?{' '}
+              <button className="text-indigo-600 underline dark:text-indigo-300" onClick={() => navegar({ nome: 'relatorios' })}>
+                Crie o mês em Relatórios
+              </button>
+              .
+            </p>
+          </div>
+        )}
       </div>
       <p className="text-sm text-slate-500">
-        Use a planilha do relatório com as colunas <b>Nome, Participou, Estudos, Horas, Observações</b> e <b>Enviado em</b>. Você poderá conferir e ajustar tudo antes de importar.
+        Use a planilha do relatório com as colunas <b>Nome, Participou, Estudos, Horas</b> e <b>Observações</b>. Você poderá conferir e ajustar tudo antes de importar.
       </p>
 
       {!previa && (
-        <div className="grid gap-4 md:grid-cols-2">
+        <fieldset disabled={!mesEscolhido} className={`grid gap-4 md:grid-cols-2 ${mesEscolhido ? '' : 'opacity-50'}`}>
           <div
             onDragOver={(e) => { e.preventDefault(); setArrastando(true); }}
             onDragLeave={() => setArrastando(false)}
@@ -161,13 +205,13 @@ function ImportarRelatorio() {
               const f = e.dataTransfer.files[0];
               if (f) carregar(f);
             }}
-            onClick={() => input.current?.click()}
-            className={`card flex cursor-pointer flex-col items-center justify-center gap-2 border-2 border-dashed p-8 text-center transition ${
+            onClick={() => mesEscolhido && input.current?.click()}
+            className={`card flex ${mesEscolhido ? 'cursor-pointer' : 'cursor-not-allowed'} flex-col items-center justify-center gap-2 border-2 border-dashed p-8 text-center transition ${
               arrastando ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/10' : 'hover:border-indigo-300'
             }`}
           >
             <Upload className="text-indigo-500" />
-            <p className="font-medium">Arraste a planilha aqui ou clique para escolher</p>
+            <p className="font-medium">{mesEscolhido ? 'Arraste a planilha aqui ou clique para escolher' : 'Escolha o mês acima para importar'}</p>
             <p className="text-xs text-slate-500">Excel (.xlsx), CSV ou JSON</p>
             <input
               ref={input}
@@ -190,7 +234,7 @@ function ImportarRelatorio() {
               Ver prévia
             </button>
           </div>
-        </div>
+        </fieldset>
       )}
 
       {erro && <div className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">{erro}</div>}
@@ -198,27 +242,20 @@ function ImportarRelatorio() {
       {previa && (
         <div className="card space-y-4 p-5">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="font-semibold">
-              Prévia · relatório de <span className="text-indigo-700 dark:text-indigo-300">{previa.meses.map(nomeMes).join(', ')}</span>
+            <h2 className="text-lg font-semibold">
+              Prévia · relatório de <span className="text-indigo-700 dark:text-indigo-300">{nomeMes(mesEscolhido)}</span>
             </h2>
             <span className="flex items-center gap-1 text-sm text-slate-500"><FileSpreadsheet size={14} /> {arquivo}</span>
-            <div className="ml-auto flex items-center gap-2">
-              {precisaMes ? (
-                <label className="flex items-center gap-2 text-sm">
-                  <span className="font-medium">Mês a que se refere</span>
-                  <input type="month" className="input w-auto py-1" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} />
-                </label>
-              ) : (
-                previa.meses.map((m) => (
-                  <span key={m} className="badge bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">{nomeMes(m)}</span>
-                ))
-              )}
-            </div>
           </div>
-          {precisaMes && (
-            <p className="-mt-2 text-xs text-slate-500">
-              {nomeMes(mes)}: sugerido pela data de envio (o mês anterior). Troque se precisar. A importação fica registrada com a data de hoje,{' '}
-              {hoje.toLocaleDateString('pt-BR')}.
+          <p className="-mt-2 text-xs text-slate-500">
+            Para mudar o mês, use o campo no alto da página. A importação fica registrada com a data de hoje, {new Date().toLocaleDateString('pt-BR')}.
+          </p>
+          {divergente && (
+            <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+              <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+              <span>
+                O arquivo informa <b>{nomeMes(divergente)}</b>, mas tudo será importado em <b>{nomeMes(mesEscolhido)}</b>. Confira antes de continuar.
+              </span>
             </p>
           )}
 
@@ -250,9 +287,9 @@ function ImportarRelatorio() {
             </p>
           )}
 
-          {mesesJaImportados.length > 0 && sobrescreve.length > 0 && (
+          {importado(mesEscolhido) && sobrescreve.length > 0 && (
             <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
-              {mesesJaImportados.map(nomeMes).join(', ')} já {mesesJaImportados.length > 1 ? 'foram importados' : 'foi importado'}.{' '}
+              {nomeMes(mesEscolhido)} já foi importado.{' '}
               {sobrescreve.length === 1 ? 'O relatório existente que mudou será substituído.' : `Os ${sobrescreve.length} relatórios existentes que mudaram serão substituídos.`}
             </p>
           )}
@@ -289,7 +326,6 @@ function ImportarRelatorio() {
               <thead className="sticky top-0 z-10">
                 <tr>
                   <th className="th">Nome</th>
-                  {!precisaMes && previa.meses.length > 1 && <th className="th">Mês</th>}
                   <th className="th">Participação</th>
                   <th className="th text-center">Estudos</th>
                   <th className="th text-center">Horas</th>
@@ -309,7 +345,6 @@ function ImportarRelatorio() {
                         {!i.publicador && <span className="ml-2 text-xs text-amber-700 dark:text-amber-300">não encontrado</span>}
                         {pioneiro && <span className="ml-2 align-middle"><BadgesPrivilegio p={i.publicador!} /></span>}
                       </td>
-                      {!precisaMes && previa.meses.length > 1 && <td className="td text-slate-500">{nomeMes(i.linha.mes)}</td>}
                       <td className="td">
                         <button
                           type="button"
@@ -365,7 +400,7 @@ function ImportarRelatorio() {
           <div className="flex justify-end gap-2">
             <button className="btn-ghost" onClick={fechar}>Cancelar</button>
             <button className="btn-primary" onClick={confirmar} disabled={encontrados.length === 0 && !criar}>
-              Importar {encontrados.length + (criar ? naoEncontrados.length : 0)} relatórios
+              Importar {total} {total === 1 ? 'relatório' : 'relatórios'} em {nomeMes(mesEscolhido)}
             </button>
           </div>
         </div>

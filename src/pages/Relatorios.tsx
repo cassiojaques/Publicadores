@@ -3,7 +3,7 @@ import { AlertTriangle, CalendarPlus, Check, CheckCircle2, ChevronLeft, ChevronR
 import {
   definirAuxiliar, definirRelatorio, excluirMes, excluirRelatorio, garantirMes, mesesComDados, useStore,
 } from '../store/store';
-import { anoServicoDe, mesRelatorioAtual, nomeMes } from '../domain/serviceYear';
+import { anoServicoDe, chaveMes, mesRelatorioAtual, nomeMes } from '../domain/serviceYear';
 import { faltantesPorGrupo, statusDoMes, textoFaltantes, totaisDoMes, type LinhaMes, type StatusMes } from '../domain/relatorios';
 import { auxiliarNoMes, type RelatorioMes } from '../domain/types';
 import { formatarMedia, mediaMes } from '../domain/assistencia';
@@ -121,9 +121,12 @@ function ListaMeses({
 }) {
   const db = useStore((e) => e.db);
   const meses = useMemo(() => mesesComDados(db), [db]);
-  const temARelatar = ms.includes(aRelatar);
-  // Do mais recente para o mais antigo; os meses futuros (lançados antes da hora) vão para o fim.
-  const outros = [...ms.filter((m) => m < aRelatar), ...ms.filter((m) => m > aRelatar).reverse()];
+  // O mês corrente não é "futuro": há quem relate já no fim do próprio mês.
+  const hoje = new Date();
+  const mesCorrente = chaveMes(hoje.getFullYear(), hoje.getMonth() + 1);
+  // O mês aberto fica no destaque; os demais, do mais recente para o mais antigo, com os futuros no fim.
+  const demais = ms.filter((m) => m !== atual);
+  const outros = [...demais.filter((m) => m <= mesCorrente), ...demais.filter((m) => m > mesCorrente).reverse()];
 
   const faixa = useRef<HTMLDivElement>(null);
   const [podeVoltar, setPodeVoltar] = useState(false);
@@ -139,9 +142,13 @@ function ListaMeses({
     window.addEventListener('resize', medir);
     return () => window.removeEventListener('resize', medir);
   }, [outros.length]);
-  // Mantém o mês aberto visível na faixa.
+  // Ao trocar o destaque, mostra na faixa o mês que acabou de sair dele.
+  const anterior = useRef(atual);
   useEffect(() => {
-    faixa.current?.querySelector<HTMLElement>(`[data-mes="${atual}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    const el = faixa.current?.querySelector<HTMLElement>(`[data-mes="${anterior.current}"]`);
+    anterior.current = atual;
+    el?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    medir();
   }, [atual]);
   const rolar = (dir: 1 | -1) => faixa.current?.scrollBy({ left: dir * faixa.current.clientWidth * 0.8, behavior: 'smooth' });
 
@@ -153,19 +160,15 @@ function ListaMeses({
     return { esperados, relatou, faltam };
   };
 
-  // O mês que está sendo entregue agora fica fixo à esquerda, fora da rolagem, em destaque.
+  // O mês aberto fica fixo à esquerda, fora da rolagem, em destaque.
   const destaque = () => {
-    const { esperados, relatou, faltam } = progresso(aRelatar);
-    const sel = aRelatar === atual;
+    const { esperados, relatou, faltam } = progresso(atual);
     return (
-      <button
-        onClick={() => onEscolher(aRelatar)}
-        className={`w-full shrink-0 rounded-xl bg-indigo-600 p-4 text-left text-white shadow-md transition hover:bg-indigo-700 sm:w-64 ${
-          sel ? 'ring-2 ring-indigo-300 ring-offset-2 ring-offset-slate-50 dark:ring-indigo-400 dark:ring-offset-slate-950' : ''
-        }`}
-      >
-        <span className="block text-[11px] font-semibold uppercase tracking-wide text-indigo-200">Mês a relatar agora</span>
-        <span className="mt-0.5 block text-xl font-bold">{nomeMes(aRelatar)}</span>
+      <div className="w-full shrink-0 rounded-xl bg-indigo-600 p-4 text-left text-white shadow-md sm:w-64" aria-current="true">
+        <span className="block text-[11px] font-semibold uppercase tracking-wide text-indigo-200">
+          {atual === aRelatar ? 'Mês a relatar agora' : 'Mês selecionado'}
+        </span>
+        <span className="mt-0.5 block text-xl font-bold">{nomeMes(atual)}</span>
         <span className="mt-3 flex items-center gap-3">
           {faltam > 0 ? (
             <span className="flex items-baseline gap-2">
@@ -188,29 +191,31 @@ function ListaMeses({
         <span className="mt-2 block text-xs text-indigo-100">
           {relatou} de {esperados} relataram
         </span>
-      </button>
+      </div>
     );
   };
 
   const item = (m: string) => {
     const { esperados, relatou, faltam } = progresso(m);
-    const sel = m === atual;
-    const futuro = m > aRelatar;
+    const futuro = m > mesCorrente;
     return (
       <button
         key={m}
         data-mes={m}
         onClick={() => onEscolher(m)}
         title={futuro ? 'Lançado no cartão antes da hora. Confira ou exclua.' : undefined}
-        className={`flex w-44 shrink-0 snap-start flex-col justify-between rounded-xl border p-3 text-left transition ${
-          sel
-            ? 'border-indigo-400 bg-indigo-50 dark:border-indigo-500 dark:bg-indigo-500/10'
-            : `bg-white hover:border-indigo-300 dark:bg-slate-900 ${futuro ? 'border-dashed border-amber-300 dark:border-amber-500/50' : 'border-slate-200 dark:border-slate-800'}`
+        className={`flex w-44 shrink-0 snap-start flex-col justify-between rounded-xl border bg-white p-3 text-left transition hover:border-indigo-300 dark:bg-slate-900 ${
+          futuro
+            ? 'border-dashed border-amber-300 dark:border-amber-500/50'
+            : m === aRelatar
+              ? 'border-indigo-400 dark:border-indigo-500'
+              : 'border-slate-200 dark:border-slate-800'
         }`}
       >
-        <span className="flex items-center justify-between gap-2 text-sm">
-          <span className={sel ? 'font-semibold text-indigo-700 dark:text-indigo-300' : 'font-medium'}>{nomeMes(m)}</span>
-        </span>
+        <span className="text-sm font-medium">{nomeMes(m)}</span>
+        {m === aRelatar && (
+          <span className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-300">Relatar agora</span>
+        )}
         <span className="mt-2 flex items-center gap-2">
           {futuro ? (
             <span className="badge bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">futuro</span>
@@ -251,7 +256,7 @@ function ListaMeses({
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
-      {temARelatar && destaque()}
+      {destaque()}
       {outros.length > 0 && (
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {seta(-1, podeVoltar)}

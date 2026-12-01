@@ -64,6 +64,9 @@ src-tauri/       app desktop (comandos de arquivo, backups, pacote .zip)
 ```
 
 ## Formato da importação (provisório)
+Crie o mês em **Relatórios** e escolha-o em **Importar**: todos os relatórios do arquivo entram nesse mês,
+independentemente da data de envio. Arquivos com mais de um mês são recusados.
+
 Até recebermos o JSON real do sistema de relatórios, o importador aceita:
 ```json
 { "mes": "2026-10", "relatorios": [

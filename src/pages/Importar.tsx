@@ -10,8 +10,8 @@ import { ImportarPlanilha } from './ImportarPlanilha';
 
 type Aba = 'relatorio' | 'planilha';
 
-export function Importar() {
-  const [aba, setAba] = useState<Aba>(() => (useStore.getState().db.publicadores.length === 0 ? 'planilha' : 'relatorio'));
+export function Importar({ mesInicial }: { mesInicial?: string }) {
+  const [aba, setAba] = useState<Aba>(() => (!mesInicial && useStore.getState().db.publicadores.length === 0 ? 'planilha' : 'relatorio'));
   return (
     <div className="mx-auto max-w-5xl space-y-5">
       <div>
@@ -35,17 +35,17 @@ export function Importar() {
           ))}
         </div>
       </div>
-      {aba === 'relatorio' ? <ImportarRelatorio /> : <ImportarPlanilha />}
+      {aba === 'relatorio' ? <ImportarRelatorio mesInicial={mesInicial} /> : <ImportarPlanilha />}
     </div>
   );
 }
 
 type Ajuste = { auxiliar?: boolean; participou?: boolean };
 
-function ImportarRelatorio() {
+function ImportarRelatorio({ mesInicial }: { mesInicial?: string }) {
   const { db, atualizar, toast, navegar } = useStore();
   const [lidas, setLidas] = useState<LinhaLida[] | null>(null);
-  const [mes, setMes] = useState('');
+  const [mes, setMes] = useState(mesInicial ?? '');
   const [ajustes, setAjustes] = useState<Record<number, Ajuste>>({});
   const [arquivo, setArquivo] = useState('');
   const [erro, setErro] = useState('');
@@ -54,7 +54,7 @@ function ImportarRelatorio() {
   const [colado, setColado] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const mesesCriados = useMemo(() => [...mesesComDados(db)].sort().reverse(), [db]);
-  // O mês nunca vem preenchido: quem importa precisa escolher, para não gravar no mês errado.
+  // Só vem preenchido com o mês aberto em Relatórios; nunca é deduzido, para não gravar no mês errado.
   const mesEscolhido = mesesCriados.includes(mes) ? mes : '';
   /** Só importações de verdade: meses criados à mão ou lançados no cartão não contam. */
   const importado = (m: string) => db.importacoes.some((i) => i.mes === m && i.arquivo && i.arquivo !== '(manual)');

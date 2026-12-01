@@ -13,7 +13,7 @@ export type Pagina =
   | { nome: 'mapa' }
   | { nome: 'relatorios'; mes?: string }
   | { nome: 'assistencia' }
-  | { nome: 'importar' }
+  | { nome: 'importar'; mes?: string }
   | { nome: 'config' };
 
 /** Filtros com que a lista de publicadores abre (ex.: ao clicar num indicador do painel). */
@@ -71,8 +71,10 @@ function paginaSalva(): Pagina {
 function salvarPagina(p: Pagina) {
   // O filtro vindo do painel só vale na chegada; depois, a lista guarda os próprios filtros.
   const { filtro: _, ...semFiltro } = p as Pagina & { filtro?: unknown };
+  // O mês levado para a importação também: ao reabrir, não pode vir preenchido com uma escolha antiga.
+  const salvar = p.nome === 'importar' ? { nome: p.nome } : semFiltro;
   try {
-    localStorage.setItem(CHAVE_PAGINA, JSON.stringify(semFiltro));
+    localStorage.setItem(CHAVE_PAGINA, JSON.stringify(salvar));
   } catch {
     /* sem armazenamento local */
   }

@@ -74,7 +74,7 @@ export function Relatorios({ mesInicial }: { mesInicial?: string }) {
           <button className="btn-outline" onClick={() => setNovoMes(mesRelatorioAtual())}>
             <CalendarPlus size={16} /> Novo mês
           </button>
-          <button className="btn-primary" onClick={() => navegar({ nome: 'importar' })}>
+          <button className="btn-primary" onClick={() => navegar({ nome: 'importar', mes })}>
             <FileInput size={16} /> Importar
           </button>
         </div>

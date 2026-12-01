@@ -77,7 +77,7 @@ export function App() {
       {pagina.nome === 'mapa' && <Mapa />}
       {pagina.nome === 'relatorios' && <Relatorios key={pagina.mes ?? ''} mesInicial={pagina.mes} />}
       {pagina.nome === 'assistencia' && <Assistencia />}
-      {pagina.nome === 'importar' && <Importar />}
+      {pagina.nome === 'importar' && <Importar key={pagina.mes ?? ''} mesInicial={pagina.mes} />}
       {pagina.nome === 'config' && <Config />}
     </Layout>
   );

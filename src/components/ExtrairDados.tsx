@@ -15,7 +15,7 @@ function Marca({ marcado, parcial, onChange, rotulo }: { marcado: boolean; parci
 }
 
 /**
- * Extrai o arquivo da congregação: os cartões S-21 do ano de serviço em pastas
+ * Extrai o arquivo da congregação: os cartões S-21 (ano de serviço anterior e o escolhido) em pastas
  * (Ativos/Inativos, pioneiros e outros publicadores por grupo) e, na raiz, os totais,
  * os grupos de campo, a lista de emergência e o S-88. Dá para escolher o que sai: cada PDF da raiz
  * e cada pasta (sem escolher os cartões de dentro). Um PDF sozinho sai como arquivo; o resto, em .zip.
@@ -104,6 +104,9 @@ export function ExtrairDados({ aberto, onFechar }: { aberto: boolean; onFechar: 
           <span className="label mb-0">Ano de serviço</span>
           <SeletorAnoServico ano={ano} anos={anos} onChange={setAno} />
         </div>
+        <p className="text-xs text-slate-500">
+          Os cartões S-21, os totais e o S-88 saem também com o ano anterior: {ano - 1} e {ano} (set/{ano - 2} – ago/{ano}).
+        </p>
         <div className="rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <p className="font-medium">

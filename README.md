@@ -14,6 +14,7 @@ Deixe o arquivo numa pasta do OneDrive/Google Drive para ter backup na nuvem.
 - Cartão S-21 em tela (editável) e exportação em PDF preenchendo o formulário oficial `S-21_T.pdf`.
 - **Extrair dados**: um .zip com os cartões S-21 em pastas (Ativos — pioneiros e outros publicadores por grupo — e
   Inativos) e, na raiz, os cartões de totais, os grupos de campo (ativos) e a lista de emergência por grupo.
+  Os cartões S-21 e os totais trazem o ano de serviço anterior (1.ª página) e o escolhido (2.ª).
 - PDF com a lista de todos os grupos.
 - Importação do relatório de campo (JSON) com prévia antes de gravar.
 - Importação de publicadores a partir de planilha (.xlsx/.csv), criando os grupos automaticamente.

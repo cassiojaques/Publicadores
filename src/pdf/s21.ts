@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFDocument, PDFName, StandardFonts } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFString, StandardFonts } from 'pdf-lib';
 import modeloUrl from '../assets/S-21_T.pdf?url';
 import { creditosAprovados, mesesDoAnoServico, totaisAnoServico, totalComCreditos, formatarData } from '../domain/serviceYear';
 import type { Privilegio, Publicador } from '../domain/types';
@@ -113,6 +113,27 @@ export async function gerarS21(
 
 export async function gerarS21Bytes(p: Publicador, anoServico: number) {
   return (await gerarS21(await carregarModelo(), p, anoServico)).save();
+}
+
+/**
+ * Acrescenta a `doc` a página do cartão `outro`, mantendo os campos editáveis. Os dois vêm do mesmo
+ * modelo, então os campos da página copiada ganham o sufixo "_p2", "_p3"… para não se misturarem.
+ */
+export async function acrescentarCartao(doc: PDFDocument, outro: PDFDocument): Promise<void> {
+  await outro.flush(); // grava as fontes das aparências antes de copiar
+  const [pagina] = await doc.copyPages(outro, [0]);
+  doc.addPage(pagina);
+  const fields = doc.catalog.lookup(PDFName.of('AcroForm'), PDFDict).lookup(PDFName.of('Fields'), PDFArray);
+  const annots = pagina.node.lookup(PDFName.of('Annots'), PDFArray);
+  for (let i = 0; i < annots.size(); i++) {
+    const ref = annots.get(i);
+    const a = doc.context.lookup(ref, PDFDict);
+    const nome = a.lookupMaybe(PDFName.of('T'), PDFString, PDFHexString);
+    if (!nome) continue;
+    a.set(PDFName.of('T'), PDFString.of(`${nome.decodeText()}_p${doc.getPageCount()}`));
+    a.set(PDFName.of('P'), pagina.ref);
+    fields.push(ref);
+  }
 }
 
 /**

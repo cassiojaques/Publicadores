@@ -383,12 +383,21 @@ describe('extrair dados', () => {
       expect(s88.getTextField('2-Attendance_1').getText()).toBe('363');
       expect(s88.getTextField('2-Average_1').getText()).toBe('90.75');
       expect(s88.getTextField('4-Average_Total').getText()).toBe('108.75');
-      const total = (await PDFDocument.load(zip['Total (Pioneiros Reg. Espe. e Missionários em campo).pdf'])).getForm();
+      // Ano anterior (2025) na 1.ª página, escolhido (2026) na 2.ª.
+      const pdfTotal = await PDFDocument.load(zip['Total (Pioneiros Reg. Espe. e Missionários em campo).pdf']);
+      expect(pdfTotal.getPageCount()).toBe(2);
+      const total = pdfTotal.getForm();
       expect(total.getTextField('900_1_Text_SanSerif').getText()).toBe('Pioneiros regulares, especiais e missionários em campo');
-      expect(total.getTextField('902_20_Text_C_SanSerif').getText()).toBe('2');
-      expect(total.getTextField('904_20_S21_Value').getText()).toBe('50');
-      expect(total.getTextField('905_20_Text_SanSerif').getText()).toBe('Número de relatórios: 1');
-      expect(total.getTextField('904_21_S21_Value').getText() ?? '').toBe('');
+      expect(total.getTextField('900_13_Text_C_SanSerif').getText()).toBe('2025');
+      expect(total.getTextField('900_13_Text_C_SanSerif_p2').getText()).toBe('2026');
+      expect(total.getTextField('904_20_S21_Value').getText() ?? '').toBe('');
+      expect(total.getTextField('902_20_Text_C_SanSerif_p2').getText()).toBe('2');
+      expect(total.getTextField('904_20_S21_Value_p2').getText()).toBe('50');
+      expect(total.getTextField('905_20_Text_SanSerif_p2').getText()).toBe('Número de relatórios: 1');
+      expect(total.getTextField('904_21_S21_Value_p2').getText() ?? '').toBe('');
+      const cartao = await PDFDocument.load(zip['Ativos (4)/P. regulares, p. especiais e mis. em campo (1)/BiaX (Grupo 1).pdf']);
+      expect(cartao.getPageCount()).toBe(2);
+      expect(cartao.getForm().getTextField('900_1_Text_SanSerif_p2').getText()).toBe('Bia/X');
     } finally {
       globalThis.fetch = orig;
     }

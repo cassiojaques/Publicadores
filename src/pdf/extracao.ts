@@ -2,7 +2,8 @@ import { mesesComDados } from '../store/store';
 import { mesesDoAnoServico, mesRelatorioAtual, situacao, ultimoMesFechado } from '../domain/serviceYear';
 import { statusDoMes, totaisDoMes } from '../domain/relatorios';
 import type { Db, Publicador } from '../domain/types';
-import { carregarModelo, gerarS21, gerarS21Totais } from './s21';
+import type { PDFDocument } from 'pdf-lib';
+import { acrescentarCartao, carregarModelo, gerarS21, gerarS21Totais } from './s21';
 import { gerarPdfGrupos } from './grupos';
 import { gerarPdfEmergencia } from './emergencia';
 import { gerarS88Bytes } from './s88';
@@ -127,15 +128,23 @@ async function montarArquivos(db: Db, anoServico: number, progresso?: Progresso,
   const precisaModelo = cartoes.length > 0 || ARQUIVOS_RAIZ.slice(0, 3).some(quer);
   const modelo = precisaModelo ? await carregarModelo() : new Uint8Array();
 
-  const tot = totaisDoAno(db, anoServico);
-  const cartoesTotais: [string, string, typeof tot.publicadores][] = [
-    [ARQUIVOS_RAIZ[0], 'Publicadores', tot.publicadores],
-    [ARQUIVOS_RAIZ[1], 'Pioneiros auxiliares', tot.auxiliares],
-    [ARQUIVOS_RAIZ[2], 'Pioneiros regulares, especiais e missionários em campo', tot.regulares],
+  // Cada cartão leva o ano de serviço anterior (1.ª página) e o escolhido (2.ª), como o S-88.
+  const anos = [anoServico - 1, anoServico];
+  const emUmPdf = async ([primeiro, ...resto]: PDFDocument[]) => {
+    for (const outro of resto) await acrescentarCartao(primeiro, outro);
+    primeiro.setTitle(`${primeiro.getTitle()?.replace(/ — \d+$/, '')} — ${anos.join(' e ')}`);
+    return primeiro.save();
+  };
+
+  const tot = anos.map((ano) => totaisDoAno(db, ano));
+  const cartoesTotais: [string, string, keyof (typeof tot)[number]][] = [
+    [ARQUIVOS_RAIZ[0], 'Publicadores', 'publicadores'],
+    [ARQUIVOS_RAIZ[1], 'Pioneiros auxiliares', 'auxiliares'],
+    [ARQUIVOS_RAIZ[2], 'Pioneiros regulares, especiais e missionários em campo', 'regulares'],
   ];
-  for (const [arquivo, nome, porMes] of cartoesTotais) {
+  for (const [arquivo, nome, categoria] of cartoesTotais) {
     if (!quer(arquivo)) continue;
-    arquivos[arquivo] = await (await gerarS21Totais(modelo, nome, anoServico, porMes)).save();
+    arquivos[arquivo] = await emUmPdf(await Promise.all(anos.map((ano, i) => gerarS21Totais(modelo, nome, ano, tot[i][categoria]))));
     passo();
   }
   if (quer(ARQUIVOS_RAIZ[3])) {
@@ -152,7 +161,7 @@ async function montarArquivos(db: Db, anoServico: number, progresso?: Progresso,
   }
 
   for (const { p, caminho } of cartoes) {
-    arquivos[caminho] = await (await gerarS21(modelo, p, anoServico)).save();
+    arquivos[caminho] = await emUmPdf(await Promise.all(anos.map((ano) => gerarS21(modelo, p, ano))));
     passo();
   }
   return arquivos;

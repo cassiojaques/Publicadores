@@ -371,18 +371,19 @@ export function Publicadores() {
 
   // No celular é uma lista. No PC, uma caixa por filtro, lado a lado com o mesmo espaço. Faltando largura,
   // as pílulas de Designações e Grupos quebram dentro da caixa; se nem assim couber, a caixa desce.
-  // Sexo e Situação têm só duas pílulas e ficam sempre lado a lado.
+  // Quando tudo já não cabe numa linha, Sexo e Situação põem as duas pílulas uma em cima da outra.
+  const caixaDupla = 'md:shrink-0 [@container_(max-width:1500px)]:w-min';
   const caixaElastica = 'md:max-w-max md:flex-[1_1_200px]';
   const painelFiltros = (
     <div className="space-y-4 md:flex md:flex-wrap md:gap-x-6 md:gap-y-3 md:space-y-0">
-      <div className="md:shrink-0">
+      <div className={caixaDupla}>
         <LinhaFiltro rotulo="Situação">
           <Chip n={contar('sits', (p) => situacoes.get(p.id) === 'ativo')} ativo={sits.includes('ativo')} onClick={() => setSits((x) => alternar(x, 'ativo'))}>Ativos</Chip>
           <Chip n={contar('sits', (p) => situacoes.get(p.id) === 'inativo')} ativo={sits.includes('inativo')} onClick={() => setSits((x) => alternar(x, 'inativo'))}>Inativos</Chip>
         </LinhaFiltro>
       </div>
       {/* No PC o Sexo vem antes, à esquerda; no celular continua depois da Situação. */}
-      <div className="md:order-first md:shrink-0">
+      <div className={`md:order-first ${caixaDupla}`}>
         <LinhaFiltro rotulo="Sexo">
           <Chip n={contar('sexos', (p) => p.sexo === 'M')} ativo={sexos.includes('M')} onClick={() => setSexos((x) => alternar(x, 'M'))}>Masculino</Chip>
           <Chip n={contar('sexos', (p) => p.sexo === 'F')} ativo={sexos.includes('F')} onClick={() => setSexos((x) => alternar(x, 'F'))}>Feminino</Chip>
@@ -469,7 +470,7 @@ export function Publicadores() {
             ))}
           </div>
         )}
-        <div className="hidden border-t border-slate-100 px-1 pt-2 dark:border-slate-800 md:block">{painelFiltros}</div>
+        <div className="hidden border-t border-slate-100 px-1 pt-2 [container-type:inline-size] dark:border-slate-800 md:block">{painelFiltros}</div>
       </div>
 
       <Folha

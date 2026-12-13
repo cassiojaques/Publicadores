@@ -338,7 +338,7 @@ export function Publicadores() {
   const temFiltro = q !== '' || nFiltros > 0;
   const etiquetas = [
     ...sits.map((s) => ({ k: `s-${s}`, r: s === 'ativo' ? 'Ativos' : 'Inativos', rm: () => setSits((x) => x.filter((y) => y !== s)) })),
-    ...sexos.map((s) => ({ k: `x-${s}`, r: s === 'M' ? 'Irmãos' : 'Irmãs', rm: () => setSexos((x) => x.filter((y) => y !== s)) })),
+    ...sexos.map((s) => ({ k: `x-${s}`, r: s === 'M' ? 'Masculino' : 'Feminino', rm: () => setSexos((x) => x.filter((y) => y !== s)) })),
     ...desigs.map((d) => ({ k: `d-${d}`, r: DESIGNACOES_FILTRO.find((x) => x.id === d)?.rotulo ?? d, rm: () => setDesigs((x) => x.filter((y) => y !== d)) })),
     ...grupos.map((g) => ({ k: `g-${g}`, r: g === 'sem' ? 'Sem grupo' : (db.grupos.find((x) => x.id === g)?.nome ?? g), rm: () => setGrupos((x) => x.filter((y) => y !== g)) })),
     ...(arquivados ? [{ k: 'arq', r: 'Arquivados', rm: () => setArquivados(false) }] : []),
@@ -369,23 +369,26 @@ export function Publicadores() {
     }
   }
 
-  // No celular é uma lista; no PC, três colunas que usam a largura toda.
+  // No celular é uma lista. No PC, uma caixa por filtro, lado a lado com o mesmo espaço. Faltando largura,
+  // as pílulas de Designações e Grupos quebram dentro da caixa; se nem assim couber, a caixa desce.
+  // Sexo e Situação têm só duas pílulas e ficam sempre lado a lado.
+  const caixaElastica = 'md:max-w-max md:flex-[1_1_200px]';
   const painelFiltros = (
-    <div className="space-y-4 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1.4fr)] xl:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] md:space-y-0">
-      <div className="flex flex-col gap-4 md:flex-row md:flex-wrap md:content-start md:gap-x-6 md:gap-y-2.5 md:pr-4">
+    <div className="space-y-4 md:flex md:flex-wrap md:gap-x-6 md:gap-y-3 md:space-y-0">
+      <div className="md:shrink-0">
         <LinhaFiltro rotulo="Situação">
           <Chip n={contar('sits', (p) => situacoes.get(p.id) === 'ativo')} ativo={sits.includes('ativo')} onClick={() => setSits((x) => alternar(x, 'ativo'))}>Ativos</Chip>
           <Chip n={contar('sits', (p) => situacoes.get(p.id) === 'inativo')} ativo={sits.includes('inativo')} onClick={() => setSits((x) => alternar(x, 'inativo'))}>Inativos</Chip>
         </LinhaFiltro>
-        {/* No PC o Sexo vem antes, à esquerda; no celular continua depois da Situação. */}
-        <div className="md:order-first">
-          <LinhaFiltro rotulo="Sexo">
-            <Chip n={contar('sexos', (p) => p.sexo === 'M')} ativo={sexos.includes('M')} onClick={() => setSexos((x) => alternar(x, 'M'))}>Irmãos</Chip>
-            <Chip n={contar('sexos', (p) => p.sexo === 'F')} ativo={sexos.includes('F')} onClick={() => setSexos((x) => alternar(x, 'F'))}>Irmãs</Chip>
-          </LinhaFiltro>
-        </div>
       </div>
-      <div className="md:px-4">
+      {/* No PC o Sexo vem antes, à esquerda; no celular continua depois da Situação. */}
+      <div className="md:order-first md:shrink-0">
+        <LinhaFiltro rotulo="Sexo">
+          <Chip n={contar('sexos', (p) => p.sexo === 'M')} ativo={sexos.includes('M')} onClick={() => setSexos((x) => alternar(x, 'M'))}>Masculino</Chip>
+          <Chip n={contar('sexos', (p) => p.sexo === 'F')} ativo={sexos.includes('F')} onClick={() => setSexos((x) => alternar(x, 'F'))}>Feminino</Chip>
+        </LinhaFiltro>
+      </div>
+      <div className={caixaElastica}>
         <LinhaFiltro rotulo="Designações">
           {DESIGNACOES_FILTRO.map((d) => (
             <Chip key={d.id} n={contar('desigs', (p) => temDesig(p, d.id))} titulo={d.titulo} ativo={desigs.includes(d.id)} onClick={() => setDesigs((x) => alternar(x, d.id))}>
@@ -394,7 +397,7 @@ export function Publicadores() {
           ))}
         </LinhaFiltro>
       </div>
-      <div className="md:pl-4">
+      <div className={caixaElastica}>
         <LinhaFiltro rotulo="Grupos">
           {db.grupos.map((g) => (
             <Chip key={g.id} n={contar('grupos', (p) => p.grupoId === g.id)} ativo={grupos.includes(g.id)} onClick={() => setGrupos((x) => alternar(x, g.id))}>

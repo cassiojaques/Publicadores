@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, ClipboardCopy, FileStack, FilterX, IdCard, MapPin, Phone, Plus, Search, SlidersHorizontal, Users, X } from 'lucide-react';
 import { definirAuxiliar, mesesComDados, moverPublicador, useStore } from '../store/store';
-import { creditosAprovados, situacao, type Situacao } from '../domain/serviceYear';
+import { creditosAprovados, inativoDesde, marcarInativo, reativar, situacao, type Situacao } from '../domain/serviceYear';
 import { dicaEscola, menorDeIdadeNaEscola, proximaEscola } from '../domain/escolaPioneiros';
 import { auxiliarNoMes, PRIVILEGIOS, type Privilegio, type Publicador } from '../domain/types';
 import { Avatar, BadgeSituacao, BadgesPrivilegio, Folha, Toggle, Vazio } from '../components/ui';
@@ -97,8 +97,8 @@ function Chip({ ativo, onClick, titulo, n, children }: { ativo: boolean; onClick
 
 function LinhaFiltro({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5 md:flex-row md:items-center">
-      <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-indigo-900/60 dark:text-slate-500 md:w-24">{rotulo}</span>
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-indigo-900/60 dark:text-slate-500">{rotulo}</span>
       <div className="flex flex-wrap items-center gap-1.5">{children}</div>
     </div>
   );
@@ -369,31 +369,38 @@ export function Publicadores() {
     }
   }
 
+  // No celular é uma lista; no PC, três colunas que usam a largura toda.
   const painelFiltros = (
-    <div className="space-y-4 md:space-y-1.5">
-      <LinhaFiltro rotulo="Situação">
-        <Chip n={contar('sits', (p) => situacoes.get(p.id) === 'ativo')} ativo={sits.includes('ativo')} onClick={() => setSits((x) => alternar(x, 'ativo'))}>Ativos</Chip>
-        <Chip n={contar('sits', (p) => situacoes.get(p.id) === 'inativo')} ativo={sits.includes('inativo')} onClick={() => setSits((x) => alternar(x, 'inativo'))}>Inativos</Chip>
-      </LinhaFiltro>
-      <LinhaFiltro rotulo="Sexo">
-        <Chip n={contar('sexos', (p) => p.sexo === 'M')} ativo={sexos.includes('M')} onClick={() => setSexos((x) => alternar(x, 'M'))}>Irmãos</Chip>
-        <Chip n={contar('sexos', (p) => p.sexo === 'F')} ativo={sexos.includes('F')} onClick={() => setSexos((x) => alternar(x, 'F'))}>Irmãs</Chip>
-      </LinhaFiltro>
-      <LinhaFiltro rotulo="Designações">
-        {DESIGNACOES_FILTRO.map((d) => (
-          <Chip key={d.id} n={contar('desigs', (p) => temDesig(p, d.id))} titulo={d.titulo} ativo={desigs.includes(d.id)} onClick={() => setDesigs((x) => alternar(x, d.id))}>
-            {d.rotulo}
-          </Chip>
-        ))}
-      </LinhaFiltro>
-      <LinhaFiltro rotulo="Grupos">
-        {db.grupos.map((g) => (
-          <Chip key={g.id} n={contar('grupos', (p) => p.grupoId === g.id)} ativo={grupos.includes(g.id)} onClick={() => setGrupos((x) => alternar(x, g.id))}>
-            {g.nome}
-          </Chip>
-        ))}
-        <Chip n={contar('grupos', (p) => !p.grupoId)} ativo={grupos.includes('sem')} onClick={() => setGrupos((x) => alternar(x, 'sem'))}>Sem grupo</Chip>
-      </LinhaFiltro>
+    <div className="space-y-4 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1.4fr)] md:space-y-0 md:divide-x md:divide-slate-100 md:dark:divide-slate-800">
+      <div className="space-y-4 md:space-y-2.5 md:pr-4">
+        <LinhaFiltro rotulo="Situação">
+          <Chip n={contar('sits', (p) => situacoes.get(p.id) === 'ativo')} ativo={sits.includes('ativo')} onClick={() => setSits((x) => alternar(x, 'ativo'))}>Ativos</Chip>
+          <Chip n={contar('sits', (p) => situacoes.get(p.id) === 'inativo')} ativo={sits.includes('inativo')} onClick={() => setSits((x) => alternar(x, 'inativo'))}>Inativos</Chip>
+        </LinhaFiltro>
+        <LinhaFiltro rotulo="Sexo">
+          <Chip n={contar('sexos', (p) => p.sexo === 'M')} ativo={sexos.includes('M')} onClick={() => setSexos((x) => alternar(x, 'M'))}>Irmãos</Chip>
+          <Chip n={contar('sexos', (p) => p.sexo === 'F')} ativo={sexos.includes('F')} onClick={() => setSexos((x) => alternar(x, 'F'))}>Irmãs</Chip>
+        </LinhaFiltro>
+      </div>
+      <div className="md:px-4">
+        <LinhaFiltro rotulo="Designações">
+          {DESIGNACOES_FILTRO.map((d) => (
+            <Chip key={d.id} n={contar('desigs', (p) => temDesig(p, d.id))} titulo={d.titulo} ativo={desigs.includes(d.id)} onClick={() => setDesigs((x) => alternar(x, d.id))}>
+              {d.rotulo}
+            </Chip>
+          ))}
+        </LinhaFiltro>
+      </div>
+      <div className="md:pl-4">
+        <LinhaFiltro rotulo="Grupos">
+          {db.grupos.map((g) => (
+            <Chip key={g.id} n={contar('grupos', (p) => p.grupoId === g.id)} ativo={grupos.includes(g.id)} onClick={() => setGrupos((x) => alternar(x, g.id))}>
+              {g.nome}
+            </Chip>
+          ))}
+          <Chip n={contar('grupos', (p) => !p.grupoId)} ativo={grupos.includes('sem')} onClick={() => setGrupos((x) => alternar(x, 'sem'))}>Sem grupo</Chip>
+        </LinhaFiltro>
+      </div>
     </div>
   );
   const seletorArquivados = (
@@ -580,7 +587,7 @@ export function Publicadores() {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 [&>tr:nth-child(even)]:bg-slate-50/70 dark:[&>tr:nth-child(even)]:bg-slate-800/20">
                 {lista.map((p) => {
                   const s = situacoes.get(p.id)!;
-                  const auto = s === 'inativo' && !p.inativo;
+                  const desde = s === 'inativo' ? inativoDesde(p, meses) : null;
                   return (
                     <tr key={p.id} className="hover:!bg-indigo-50/60 dark:hover:!bg-slate-800/40">
                       <td className="py-0.5 pl-2">
@@ -748,22 +755,30 @@ export function Publicadores() {
                       <td className="px-3 py-0.5">
                         <button
                           type="button"
-                          className={`badge cursor-pointer ${
+                          className={`badge group cursor-pointer ${
                             s === 'inativo'
-                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
+                              ? 'bg-rose-100 text-rose-700 hover:bg-emerald-100 hover:text-emerald-700 dark:bg-rose-500/15 dark:text-rose-300'
                               : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
                           }`}
                           title={
-                            auto
-                              ? 'Inativo automático: 6 meses sem relatar. Volta a ativo quando relatar.'
-                              : p.inativo
-                                ? 'Marcado como inativo. Clique para reativar.'
-                                : 'Clique para marcar como inativo.'
+                            s === 'inativo'
+                              ? `Inativo${desde ? ` desde ${desde.texto}` : ''}. Clique para ativar.`
+                              : 'Clique para marcar como inativo.'
                           }
-                          disabled={auto}
-                          onClick={() => editar(p.id, (x) => (x.inativo = !x.inativo))}
+                          onClick={() => atualizar((d) => {
+                            const x = d.publicadores.find((y) => y.id === p.id)!;
+                            if (s === 'inativo') reativar(x, mesesComDados(d));
+                            else marcarInativo(x);
+                          })}
                         >
-                          {s === 'inativo' ? 'Inativo' : 'Ativo'}
+                          {s === 'inativo' ? (
+                            <>
+                              <span className="group-hover:hidden">Inativo</span>
+                              <span className="hidden group-hover:inline">Ativar</span>
+                            </>
+                          ) : (
+                            'Ativo'
+                          )}
                         </button>
                       </td>
                     </tr>

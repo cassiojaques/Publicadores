@@ -296,7 +296,10 @@ export function aplicar(db: Db, previa: Previa, arquivo: string, criarNaoEncontr
       db.publicadores.push(p);
     }
     if (!p || semAlteracao(p, item.linha)) continue;
-    if (reativaria(p, item.linha)) p.inativo = false;
+    if (reativaria(p, item.linha)) {
+      p.inativo = false;
+      delete p.inativoEm;
+    }
     // Créditos costumam ser digitados no cartão: sem a coluna na importação, mantém os que já existiam.
     const creditos = p.relatorios[item.linha.mes]?.creditos;
     p.relatorios[item.linha.mes] = { ...(creditos != null && { creditos }), ...item.linha.relatorio, importadoEm: data };

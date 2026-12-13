@@ -10,6 +10,7 @@ Deixe o arquivo numa pasta do OneDrive/Google Drive para ter backup na nuvem.
 - Entrada com PIN de 4 dígitos (ou senha mais longa) e bloqueio automático por inatividade.
 - Painel com indicadores e pesquisa global (`Ctrl+K`).
 - Publicadores: cadastro, filtros por grupo/designação/situação, arquivar quem se mudou.
+  Quem fica inativo (à mão ou por 6 meses sem relatar) mostra desde quando, na tela e no S-21.
 - Grupos de campo em quadro: arraste publicadores entre grupos, defina superintendente e ajudante.
 - Cartão S-21 em tela (editável) e exportação em PDF preenchendo o formulário oficial `S-21_T.pdf`.
 - **Extrair dados**: um .zip com os cartões S-21 em pastas (Ativos — pioneiros e outros publicadores por grupo — e

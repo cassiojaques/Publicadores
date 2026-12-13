@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { novoPublicador, PRIVILEGIOS, type Privilegio, type Publicador } from '../domain/types';
-import { moverPublicador, useStore } from '../store/store';
+import { mesesComDados, moverPublicador, useStore } from '../store/store';
 import { Campo, Modal, Toggle } from './ui';
 import { CampoData } from './CampoData';
-import { textoAnos } from '../domain/serviceYear';
+import { inativoDesde, marcarInativo, reativar, situacao, textoAnos } from '../domain/serviceYear';
 import { ANOS_ENTRE_ESCOLAS, dicaEscola, proximaEscola } from '../domain/escolaPioneiros';
 
 /** "· 34 anos" ao lado do rótulo de uma data; nada se não houver data. */
@@ -36,6 +36,10 @@ export function FormPublicador({
   /** Só um entre ancião e servo; só um entre PR, PE, MC e PAP. */
   const GRUPOS_EXCLUSIVOS: Privilegio[][] = [['anciao', 'servo_ministerial'], ['pioneiro_regular', 'pioneiro_especial', 'missionario']];
   const proxima = proximaEscola(p);
+  const comDados = mesesComDados(db);
+  // Num cadastro novo, ainda sem histórico, vale só a marcação manual.
+  const inativo = publicador ? situacao(p, comDados) === 'inativo' : p.inativo;
+  const desde = inativo ? inativoDesde(p, comDados) : null;
   const set = <K extends keyof Publicador>(k: K, v: Publicador[K]) => setP((x) => ({ ...x, [k]: v }));
 
   function salvar() {
@@ -316,14 +320,36 @@ export function FormPublicador({
           />
         </Campo>
         <label className="flex items-start gap-2 text-sm sm:col-span-2">
-          <Toggle className="mt-0.5" cor="rose" checked={p.inativo} onChange={(e) => set('inativo', e.target.checked)} />
+          <Toggle
+            className="mt-0.5"
+            cor="rose"
+            checked={inativo}
+            onChange={(e) => {
+              const marcar = e.target.checked;
+              setP((x) => {
+                const c = { ...x };
+                if (marcar) marcarInativo(c);
+                else reativar(c, comDados);
+                return c;
+              });
+            }}
+          />
           <span>
             <span className="font-medium">Inativo</span>
             <span className="block text-xs text-slate-500">
-              Também fica inativo automaticamente após 6 meses sem relatar. Volta a ativo quando um relatório importado mostrar participação.
+              Também fica inativo automaticamente após 6 meses sem relatar. Volta a ativo quando um relatório importado mostrar participação, ou
+              desmarcando aqui (a contagem dos 6 meses recomeça).
             </span>
           </span>
         </label>
+        {p.inativo ? (
+          <div className="sm:col-span-2 sm:w-1/2">
+            <span className="label">Inativo desde</span>
+            <CampoData rotulo="Inativo desde" valor={p.inativoEm ?? ''} onChange={(v) => set('inativoEm', v)} />
+          </div>
+        ) : (
+          desde && <p className="text-sm text-rose-600 dark:text-rose-300 sm:col-span-2">Inativo desde {desde.texto} (automático, pelos relatórios).</p>
+        )}
         <button type="submit" hidden />
       </form>
     </Modal>

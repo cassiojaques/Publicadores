@@ -56,6 +56,10 @@ export interface Publicador {
   anotacoes: string;
   /** Marcado como inativo manualmente. Volta a ativo ao relatar participação num relatório importado. */
   inativo: boolean;
+  /** Dia ("AAAA-MM-DD") em que foi marcado como inativo à mão. No automático a data vem dos relatórios. */
+  inativoEm?: string;
+  /** Dia em que foi reativado à mão quem estava inativo por falta de relatório: a contagem dos 6 meses recomeça. */
+  reativadoEm?: string;
   /** Pioneiro auxiliar todo mês até avisar que parou. */
   auxiliarPermanente: boolean;
   /** Meses ("AAAA-MM") em que foi designado pioneiro auxiliar, mesmo antes de relatar. */

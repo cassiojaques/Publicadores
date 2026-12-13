@@ -128,9 +128,49 @@ export type Situacao = 'ativo' | 'inativo';
  */
 export function situacao(p: Publicador, mesesComDados: Set<string>, ate = mesReferenciaSituacao(p)): Situacao {
   if (p.inativo) return 'inativo';
-  const janela = ultimosMeses(6, ate).filter((k) => mesesComDados.has(k));
-  if (janela.length === 6 && !janela.some((k) => p.relatorios[k]?.participou)) return 'inativo';
-  return 'ativo';
+  return seisSemParticipar(p, mesesComDados, ate) ? 'inativo' : 'ativo';
+}
+
+/** Último mês já fechado quando foi reativado à mão ('' se nunca): até ele, a falta não conta mais. */
+export function mesPerdoado(p: Publicador): string {
+  if (!p.reativadoEm) return '';
+  const [a, m, d] = p.reativadoEm.split('-').map(Number);
+  return ultimoMesFechado(new Date(a, m - 1, d));
+}
+
+function seisSemParticipar(p: Publicador, mesesComDados: Set<string>, ate: string): boolean {
+  // A reativação só vale dali em diante: a situação em meses anteriores a ela não muda.
+  const perdoado = mesPerdoado(p);
+  const janela = ultimosMeses(6, ate).filter((k) => mesesComDados.has(k) && !(ate >= perdoado && k <= perdoado));
+  return janela.length === 6 && !janela.some((k) => p.relatorios[k]?.participou);
+}
+
+/**
+ * Desde quando está inativo: o dia em que foi marcado à mão ou, no automático, o 6.º mês seguido
+ * sem participar. null se estiver ativo ou se a data não for conhecida.
+ */
+export function inativoDesde(p: Publicador, mesesComDados: Set<string>, ate = mesReferenciaSituacao(p)): { mes: string; texto: string } | null {
+  if (situacao(p, mesesComDados, ate) === 'ativo') return null;
+  if (p.inativo && p.inativoEm) return { mes: p.inativoEm.slice(0, 7), texto: formatarData(p.inativoEm) };
+  const participou = Object.keys(p.relatorios).filter((k) => k <= ate && p.relatorios[k].participou).sort().pop() ?? '';
+  const perdoado = mesPerdoado(p);
+  const mes = [...mesesComDados].sort().find((k) => k > participou && k > perdoado && k <= ate && seisSemParticipar(p, mesesComDados, k));
+  return mes ? { mes, texto: nomeMes(mes).toLowerCase() } : null;
+}
+
+const diaISO = (d: Date) => `${chaveMes(d.getFullYear(), d.getMonth() + 1)}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Marca como inativo à mão, guardando o dia. */
+export function marcarInativo(p: Publicador, hoje = new Date()): void {
+  p.inativo = true;
+  p.inativoEm = diaISO(hoje);
+}
+
+/** Volta a ativo, tanto quem foi marcado à mão quanto quem ficou inativo por falta de relatório. */
+export function reativar(p: Publicador, mesesComDados: Set<string>, hoje = new Date()): void {
+  p.inativo = false;
+  delete p.inativoEm;
+  if (situacao(p, mesesComDados, mesReferenciaSituacao(p, hoje)) === 'inativo') p.reativadoEm = diaISO(hoje);
 }
 
 export function relatorioVazio(): RelatorioMes {

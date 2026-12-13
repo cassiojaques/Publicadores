@@ -3,7 +3,7 @@ import { Archive, ArchiveRestore, ArrowLeft, Download, Loader2, Pencil, Phone, T
 import { definirAuxiliar, definirRelatorio, excluirRelatorio, mesesComDados, useStore } from '../store/store';
 import {
   anosServicoComDados, creditosAprovados, LIMITE_HORAS_COM_CREDITO, MESES_ANO_SERVICO, mesesDoAnoServico,
-  formatarData, situacao, textoAnos, totaisAnoServico, totalComCreditos,
+  formatarData, inativoDesde, marcarInativo, reativar, situacao, textoAnos, totaisAnoServico, totalComCreditos,
 } from '../domain/serviceYear';
 import { auxiliarNoMes, type RelatorioMes } from '../domain/types';
 import { urlWhatsapp } from '../domain/contato';
@@ -36,6 +36,9 @@ export function PublicadorDetalhe({ id }: { id: string }) {
   const funcao = grupo?.superintendenteId === p.id ? 'Superintendente' : grupo?.ajudanteId === p.id ? 'Ajudante' : null;
   const meses = mesesDoAnoServico(ano);
   const tot = totaisAnoServico(p, ano);
+  const comDados = mesesComDados(db);
+  const inativo = situacao(p, comDados) === 'inativo';
+  const desde = inativoDesde(p, comDados);
 
   function editarMes<K extends keyof RelatorioMes>(mes: string, campo: K, valor: RelatorioMes[K]) {
     atualizar((d) => definirRelatorio(d, id, mes, campo, valor));
@@ -45,7 +48,7 @@ export function PublicadorDetalhe({ id }: { id: string }) {
     setGerando(true);
     try {
       const nome = `S-21 ${p!.nome} ${ano}.pdf`;
-      if (await salvarArquivoGerado(nome, await gerarS21Bytes(p!, ano), 'application/pdf')) toast('Cartão exportado.');
+      if (await salvarArquivoGerado(nome, await gerarS21Bytes(p!, ano, desde), 'application/pdf')) toast('Cartão exportado.');
     } catch (e) {
       toast(`Erro ao gerar PDF: ${(e as Error).message}`, 'erro');
     } finally {
@@ -115,7 +118,10 @@ export function PublicadorDetalhe({ id }: { id: string }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h1 className="text-lg font-semibold md:text-xl">{p.nome}</h1>
-            <BadgeSituacao s={situacao(p, mesesComDados(db))} />
+            <BadgeSituacao s={inativo ? 'inativo' : 'ativo'} />
+            {inativo && (
+              <span className="text-sm text-rose-600 dark:text-rose-300">{desde ? `Inativo desde ${desde.texto}` : 'Data de inatividade não registrada'}</span>
+            )}
             <BadgesPrivilegio p={p} />
             {p.arquivado && <span className="badge bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300">Arquivado</span>}
           </div>
@@ -159,18 +165,19 @@ export function PublicadorDetalhe({ id }: { id: string }) {
             <Pencil size={16} /> Editar
           </button>
           <button
-            className={`flex-1 md:flex-none ${p.inativo ? 'btn-outline text-emerald-700 dark:text-emerald-300' : 'btn-outline text-rose-600'}`}
-            title={p.inativo ? 'Remover a marcação manual de inativo' : 'Marcar como inativo'}
+            className={`flex-1 md:flex-none ${inativo ? 'btn-outline text-emerald-700 dark:text-emerald-300' : 'btn-outline text-rose-600'}`}
+            title={inativo ? 'Voltar a ativo' : 'Marcar como inativo'}
             onClick={() => {
               atualizar((d) => {
                 const x = d.publicadores.find((y) => y.id === id)!;
-                x.inativo = !x.inativo;
+                if (inativo) reativar(x, mesesComDados(d));
+                else marcarInativo(x);
               });
-              toast(p.inativo ? `${p.nome} reativado.` : `${p.nome} marcado como inativo.`);
+              toast(inativo ? `${p.nome} reativado.` : `${p.nome} marcado como inativo.`);
             }}
           >
-            {p.inativo ? <UserCheck size={16} /> : <UserX size={16} />}
-            {p.inativo ? 'Reativar' : 'Inativo'}
+            {inativo ? <UserCheck size={16} /> : <UserX size={16} />}
+            {inativo ? 'Reativar' : 'Inativo'}
           </button>
           <button
             className="btn-ghost"

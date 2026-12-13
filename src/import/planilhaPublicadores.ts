@@ -1,3 +1,5 @@
+import { marcarInativo, situacao } from '../domain/serviceYear';
+import { mesesComDados } from '../store/store';
 import { novoId, novoPublicador, type Db, type Esperanca, type Privilegio, type Publicador, type Sexo } from '../domain/types';
 import { normalizarNome } from './relatorioCampo';
 
@@ -164,7 +166,12 @@ export function aplicarPlanilha(db: Db, previa: PreviaPlanilha, atualizarExisten
     for (const { linha, publicador } of previa.existentes) {
       const p = db.publicadores.find((x) => x.id === publicador.id);
       if (!p) continue;
+      const comDados = mesesComDados(db);
+      const eraAtivo = situacao(p, comDados) === 'ativo';
       Object.assign(p, dados(linha));
+      // Passou a inativo agora: guarda o dia. Quem já estava inativo mantém a data que tinha.
+      if (!linha.inativo) delete p.inativoEm;
+      else if (eraAtivo) marcarInativo(p);
       marcarMes(p, linha);
       atualizados++;
     }

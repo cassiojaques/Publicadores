@@ -1,5 +1,5 @@
 import { mesesComDados } from '../store/store';
-import { mesesDoAnoServico, mesRelatorioAtual, situacao, ultimoMesFechado } from '../domain/serviceYear';
+import { inativoDesde, mesesDoAnoServico, mesRelatorioAtual, situacao, ultimoMesFechado } from '../domain/serviceYear';
 import { statusDoMes, totaisDoMes } from '../domain/relatorios';
 import type { Db, Publicador } from '../domain/types';
 import type { PDFDocument } from 'pdf-lib';
@@ -160,8 +160,10 @@ async function montarArquivos(db: Db, anoServico: number, progresso?: Progresso,
     passo();
   }
 
+  const meses = mesesComDados(db);
   for (const { p, caminho } of cartoes) {
-    arquivos[caminho] = await emUmPdf(await Promise.all(anos.map((ano) => gerarS21(modelo, p, ano))));
+    const inativo = inativoDesde(p, meses);
+    arquivos[caminho] = await emUmPdf(await Promise.all(anos.map((ano) => gerarS21(modelo, p, ano, { inativo }))));
     passo();
   }
   return arquivos;

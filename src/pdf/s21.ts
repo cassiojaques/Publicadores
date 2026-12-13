@@ -68,7 +68,7 @@ export async function gerarS21(
   modelo: Uint8Array,
   p: Publicador,
   anoServico: number,
-  opcoes: { achatar?: boolean } = {},
+  opcoes: { achatar?: boolean; inativo?: { mes: string; texto: string } | null } = {},
 ): Promise<PDFDocument> {
   const doc = await PDFDocument.load(modelo);
   registrarCampos(doc);
@@ -92,18 +92,23 @@ export async function gerarS21(
     pioneiro && creditos ? `Créd. ${creditos} · aprov. ${aprovados} · total ${total}` : '';
   const juntar = (...partes: string[]) => partes.filter(Boolean).join(' — ');
 
-  mesesDoAnoServico(anoServico).forEach((mes, i) => {
+  // O modelo não tem campo de inatividade: a data vai nas observações do mês (ou do total, se foi antes deste ano).
+  const meses = mesesDoAnoServico(anoServico);
+  const desde = opcoes.inativo ? `Inativo desde ${opcoes.inativo.texto}` : '';
+  const mesInativo = opcoes.inativo?.mes ?? '';
+
+  meses.forEach((mes, i) => {
     const l = 20 + i;
     const r = p.relatorios[mes];
     marcar(CAMPO.participou(l), !!r?.participou);
     texto(CAMPO.estudos(l), num(r?.estudos));
     marcar(CAMPO.auxiliar(l), !!r?.auxiliar);
     texto(CAMPO.horas(l), num(r?.horas));
-    texto(CAMPO.obs(l), juntar(credito(r?.creditos ?? 0, creditosAprovados(r), totalComCreditos(r)), r?.obs ?? ''));
+    texto(CAMPO.obs(l), juntar(mes === mesInativo ? desde : '', credito(r?.creditos ?? 0, creditosAprovados(r), totalComCreditos(r)), r?.obs ?? ''));
   });
   const tot = totaisAnoServico(p, anoServico);
   texto(CAMPO.horas(LINHA_TOTAL), num(tot.horas));
-  texto(CAMPO.obs(LINHA_TOTAL), credito(tot.creditos, tot.aprovados, tot.totalComCreditos));
+  texto(CAMPO.obs(LINHA_TOTAL), juntar(mesInativo && mesInativo < meses[0] ? desde : '', credito(tot.creditos, tot.aprovados, tot.totalComCreditos)));
 
   form.updateFieldAppearances(await doc.embedFont(StandardFonts.Helvetica));
   if (opcoes.achatar) form.flatten();
@@ -111,8 +116,8 @@ export async function gerarS21(
   return doc;
 }
 
-export async function gerarS21Bytes(p: Publicador, anoServico: number) {
-  return (await gerarS21(await carregarModelo(), p, anoServico)).save();
+export async function gerarS21Bytes(p: Publicador, anoServico: number, inativo?: { mes: string; texto: string } | null) {
+  return (await gerarS21(await carregarModelo(), p, anoServico, { inativo })).save();
 }
 
 /**

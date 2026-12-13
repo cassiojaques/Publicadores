@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { PDFDocument } from 'pdf-lib';
 import { cifrar, decifrar, derivarChave, SenhaIncorretaError } from '../src/crypto/crypto';
-import { anoServicoDe, anosCompletos, textoAnos, creditosAprovados, interpretarData, mesesDoAnoServico, rotuloAnoServico, situacao, totaisAnoServico, totalComCreditos, ultimoMesFechado } from '../src/domain/serviceYear';
+import { anoServicoDe, anosCompletos, textoAnos, creditosAprovados, interpretarData, mesesDoAnoServico, rotuloAnoServico, situacao, inativoDesde, marcarInativo, reativar, totaisAnoServico, totalComCreditos, ultimoMesFechado } from '../src/domain/serviceYear';
 import { dicaEscola, menorDeIdadeNaEscola, proximaEscola } from '../src/domain/escolaPioneiros';
 import { dbVazio, novoPublicador } from '../src/domain/types';
 import { aplicar, analisarJson, comMes, lerColadoRelatorio, lerEnvio, mesesDoArquivo, normalizarMes, prever, relataHoras, semAlteracao } from '../src/import/relatorioCampo';
@@ -140,6 +140,16 @@ describe('PDFs', () => {
     expect(form.getTextField('904_32_S21_Value').getText()).toBe('52');
     const bytes = await doc.save();
     expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
+  });
+  it('escreve a data de inatividade nas observações do mês, ou do total se for de antes', async () => {
+    const p = novoPublicador({ nome: 'Ana' });
+    const inativo = { mes: '2025-11', texto: 'novembro de 2025' };
+    const doAno = (await gerarS21(modelo, p, 2026, { inativo })).getForm();
+    expect(doAno.getTextField('905_22_Text_SanSerif').getText()).toBe('Inativo desde novembro de 2025');
+    const depois = (await gerarS21(modelo, p, 2027, { inativo })).getForm();
+    expect(depois.getTextField('905_32_Text_SanSerif').getText()).toBe('Inativo desde novembro de 2025');
+    const antes = (await gerarS21(modelo, p, 2025, { inativo })).getForm();
+    expect(antes.getTextField('905_32_Text_SanSerif').getText() ?? '').toBe('');
   });
   it('gera PDF dos grupos', async () => {
     const db = dbVazio('Central');
@@ -320,6 +330,40 @@ describe('ano de serviço e inativos', () => {
     p.relatorios['2026-04'] = { participou: true, estudos: null, auxiliar: false, horas: null, obs: '' };
     expect(situacao(p, meses, ultimoMesFechado(new Date(2026, 10, 2)))).toBe('ativo');
     expect(situacao(p, meses, ultimoMesFechado(new Date(2026, 10, 21)))).toBe('inativo');
+  });
+});
+
+describe('data de inatividade', () => {
+  const meses = new Set(['2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10']);
+  const relatou = { participou: true, estudos: null, auxiliar: false, horas: null, obs: '' };
+
+  it('automático: o 6.º mês seguido sem participar', () => {
+    const p = novoPublicador({ nome: 'A' });
+    p.relatorios['2026-03'] = relatou;
+    expect(inativoDesde(p, meses, '2026-10')).toEqual({ mes: '2026-09', texto: 'setembro de 2026' });
+    expect(inativoDesde(p, meses, '2026-08')).toBeNull();
+  });
+  it('manual: guarda o dia da marcação', () => {
+    const p = novoPublicador({ nome: 'B' });
+    marcarInativo(p, new Date(2026, 11, 13));
+    expect(inativoDesde(p, meses, '2026-10')).toEqual({ mes: '2026-12', texto: '13/12/2026' });
+  });
+  it('reativar um automático zera a contagem sem mudar o passado', () => {
+    const p = novoPublicador({ nome: 'C' });
+    reativar(p, meses, new Date(2026, 10, 25)); // fechado: outubro
+    expect(situacao(p, meses, '2026-10')).toBe('ativo');
+    expect(situacao(p, meses, '2026-09')).toBe('inativo');
+    const depois = new Set([...meses, '2026-11', '2026-12', '2027-01', '2027-02', '2027-03', '2027-04']);
+    expect(situacao(p, depois, '2027-03')).toBe('ativo');
+    expect(inativoDesde(p, depois, '2027-04')?.mes).toBe('2027-04');
+  });
+  it('reativar um manual que estava em dia não perdoa meses', () => {
+    const p = novoPublicador({ nome: 'D' });
+    p.relatorios['2026-10'] = relatou;
+    marcarInativo(p);
+    reativar(p, meses, new Date(2026, 10, 25));
+    expect(p.reativadoEm).toBeUndefined();
+    expect(p.inativoEm).toBeUndefined();
   });
 });
 

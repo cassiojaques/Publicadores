@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { mesesComDados, useStore } from '../store/store';
 import type { Publicador } from '../domain/types';
-import { anoServicoDe, MESES_ANO_SERVICO, mesesDoAnoServico, mesReferenciaSituacao, mesRelatorioAtual, nomeMes, situacao, totalComCreditos, ultimoMesFechado, ultimosMeses } from '../domain/serviceYear';
+import { anoServicoDe, MESES_ANO_SERVICO, mesesDoAnoServico, mesPerdoado, mesReferenciaSituacao, mesRelatorioAtual, nomeMes, situacao, totalComCreditos, ultimoMesFechado, ultimosMeses } from '../domain/serviceYear';
 import { Avatar, BadgeSituacao, Toggle } from '../components/ui';
 
 const MES_CURTO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -273,7 +273,7 @@ export function Painel() {
     const lista = ativos
       .filter((p) => !inativos.has(p.id))
       .map((p) => {
-        const ks = comRelatos.filter((k) => k <= fechado || p.relatorios[k]);
+        const ks = comRelatos.filter((k) => k > mesPerdoado(p) && (k <= fechado || p.relatorios[k]));
         const i = ks.findIndex((k) => p.relatorios[k]?.participou);
         return { p, meses: i === -1 ? ks.length : i };
       })

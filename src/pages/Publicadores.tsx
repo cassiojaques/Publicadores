@@ -371,16 +371,19 @@ export function Publicadores() {
 
   // No celular é uma lista; no PC, três colunas que usam a largura toda.
   const painelFiltros = (
-    <div className="space-y-4 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1.4fr)] md:space-y-0 md:divide-x md:divide-slate-100 md:dark:divide-slate-800">
-      <div className="space-y-4 md:space-y-2.5 md:pr-4">
+    <div className="space-y-4 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1.4fr)] xl:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] md:space-y-0">
+      <div className="flex flex-col gap-4 md:flex-row md:flex-wrap md:content-start md:gap-x-6 md:gap-y-2.5 md:pr-4">
         <LinhaFiltro rotulo="Situação">
           <Chip n={contar('sits', (p) => situacoes.get(p.id) === 'ativo')} ativo={sits.includes('ativo')} onClick={() => setSits((x) => alternar(x, 'ativo'))}>Ativos</Chip>
           <Chip n={contar('sits', (p) => situacoes.get(p.id) === 'inativo')} ativo={sits.includes('inativo')} onClick={() => setSits((x) => alternar(x, 'inativo'))}>Inativos</Chip>
         </LinhaFiltro>
-        <LinhaFiltro rotulo="Sexo">
-          <Chip n={contar('sexos', (p) => p.sexo === 'M')} ativo={sexos.includes('M')} onClick={() => setSexos((x) => alternar(x, 'M'))}>Irmãos</Chip>
-          <Chip n={contar('sexos', (p) => p.sexo === 'F')} ativo={sexos.includes('F')} onClick={() => setSexos((x) => alternar(x, 'F'))}>Irmãs</Chip>
-        </LinhaFiltro>
+        {/* No PC o Sexo vem antes, à esquerda; no celular continua depois da Situação. */}
+        <div className="md:order-first">
+          <LinhaFiltro rotulo="Sexo">
+            <Chip n={contar('sexos', (p) => p.sexo === 'M')} ativo={sexos.includes('M')} onClick={() => setSexos((x) => alternar(x, 'M'))}>Irmãos</Chip>
+            <Chip n={contar('sexos', (p) => p.sexo === 'F')} ativo={sexos.includes('F')} onClick={() => setSexos((x) => alternar(x, 'F'))}>Irmãs</Chip>
+          </LinhaFiltro>
+        </div>
       </div>
       <div className="md:px-4">
         <LinhaFiltro rotulo="Designações">
